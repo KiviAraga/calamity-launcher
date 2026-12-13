@@ -8,14 +8,14 @@ use std::process::Command;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::config::{Config, Draft, GameEntry, PROFILE_NAMES};
-use crate::desktop::{game_weight, read_desktop, resolve_icon};
+use crate::desktop::{game_weight, read_desktop};
 use crate::util::now_secs;
 
 const MUSIC_SUBDIR: &str = "MusicOgg";
 const MPV_SOCK: &str = "/tmp/calamity_mpv.sock";
 
 #[derive(PartialEq, Clone, Copy)]
-pub(crate) enum View { Menu, Library, Games, GameCreate, SettingsVisibility, SettingsPosition, LogoGallery, WallpaperGallery, Playlist }
+pub(crate) enum View { Menu, Library, Games, GameCreate, Workshop, SettingsHub, Tools, WsWallpapers, WsLogos, WsMusic, WsGames, WsDiag, WsBackups, WsLogs, SettingsVisibility, SettingsPosition, Playlist }
 
 pub(crate) struct LauncherApp {
     pub(crate) view: View,
@@ -58,6 +58,17 @@ pub(crate) struct LauncherApp {
     pub(crate) pending_delete: Option<usize>,
     pub(crate) desktop_list: Vec<(String, String)>,
     pub(crate) show_picker: bool,
+    pub(crate) ws_pending: Option<String>,
+    pub(crate) ws_picker: Option<usize>,
+    pub(crate) diag: Vec<(String, bool, String)>,
+    pub(crate) backups: Vec<(String, String, u64)>,
+    pub(crate) logs: Vec<String>,
+    pub(crate) mp3_list: Vec<(String, String)>,
+    pub(crate) zoom_msg: Option<(String, Instant)>,
+    pub(crate) ide_name: String,
+    pub(crate) ide_exec: String,
+    pub(crate) tool_name: String,
+    pub(crate) tool_exec: String,
 }
 
 fn is_image(p: &Path) -> bool {
@@ -202,6 +213,17 @@ impl LauncherApp {
             pending_delete: None,
             desktop_list: Vec::new(),
             show_picker: false,
+            ws_pending: None,
+            ws_picker: None,
+            diag: Vec::new(),
+            backups: Vec::new(),
+            logs: Vec::new(),
+            mp3_list: Vec::new(),
+            zoom_msg: None,
+            ide_name: String::new(),
+            ide_exec: String::new(),
+            tool_name: String::new(),
+            tool_exec: String::new(),
         };
         app.thumbs = vec![None; app.wallpapers.len()];
         if app.cfg.wallpaper.is_empty() {
@@ -267,9 +289,11 @@ impl LauncherApp {
             self.cfg.active_profile = None;
             self.cfg.session_start = 0.0;
             self.library_msg = Some((format!("Отсчёт для «{}» остановлен.", PROFILE_NAMES[p]), Instant::now()));
+            self.log_event("Отсчёт времени остановлен.");
         } else {
             self.ensure_timer(p);
             self.library_msg = Some((format!("Отсчёт для «{}» запущен.", PROFILE_NAMES[p]), Instant::now()));
+            self.log_event("Отсчёт времени запущен.");
         }
         self.save_cfg();
     }
@@ -283,6 +307,7 @@ impl LauncherApp {
         self.ensure_timer(g.profile);
         if g.profile == 0 { self.switch_activity(&self.uuid_singleplayer); } else { self.switch_activity(&self.uuid_multiplayer); }
         self.run_cmd(&format!("{} &", exec));
+        self.log_event(&format!("Запуск игры: {}", g.name));
         self.save_cfg();
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
@@ -326,13 +351,14 @@ impl LauncherApp {
         });
         self.save_cfg();
         self.library_msg = Some(("Игра добавлена.".to_string(), Instant::now()));
+        self.log_event("Игра добавлена в библиотеку.");
         self.view = View::Games;
     }
 
-    pub(crate) fn game_icon_tex(&mut self, ctx: &egui::Context, key: &str) -> Option<egui::TextureHandle> {
+    pub(crate) fn game_icon_tex(&mut self, ctx: &egui::Context, key: &str, desktop: &str) -> Option<egui::TextureHandle> {
         if let Some(t) = self.game_icons.get(key) { return Some(t.clone()); }
-        let p = resolve_icon(key)?;
-        let img = image::open(p).ok()?;
+        let p = crate::desktop::resolve_icon_full(key, desktop)?;
+        let img = image::open(&p).ok()?;
         let small = img.thumbnail(96, 96).to_rgba8();
         let size = [small.width() as usize, small.height() as usize];
         let tex = ctx.load_texture(format!("gi{}", key), egui::ColorImage::from_rgba_unmultiplied(size, small.as_raw()), Default::default());
@@ -548,6 +574,15 @@ impl LauncherApp {
 impl eframe::App for LauncherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.set_visuals(egui::Visuals::dark());
+        let (ctrl, dy) = ctx.input(|i| (i.modifiers.ctrl || i.modifiers.mac_cmd, i.smooth_scroll_delta.y));
+        if ctrl && dy.abs() > 0.5 {
+            let step = if dy > 0.0 { 1.1 } else { 1.0 / 1.1 };
+            self.cfg.zoom = (self.cfg.zoom * step).clamp(0.5, 1.5);
+            self.save_cfg();
+            self.zoom_msg = Some((format!("Масштаб: {}%", (self.cfg.zoom * 100.0).round() as i32), Instant::now()));
+            ctx.input_mut(|i| { i.smooth_scroll_delta = egui::Vec2::ZERO; });
+        }
+        ctx.set_zoom_factor(self.cfg.zoom);
         self.load_bg(ctx);
         self.load_logo(ctx);
         let rect = ctx.screen_rect();
@@ -604,13 +639,36 @@ impl eframe::App for LauncherApp {
             View::Library => { self.ui_library(ctx); }
             View::Games => { self.ui_games(ctx); }
             View::GameCreate => { self.ui_game_create(ctx); }
-            View::SettingsVisibility | View::SettingsPosition | View::LogoGallery | View::WallpaperGallery | View::Playlist => {
-                self.ui_settings_tabs(ctx);
-            }
+            View::Workshop => { self.ui_workshop(ctx); }
+            View::WsWallpapers => { self.ui_ws_wallpapers(ctx); }
+            View::WsLogos => { self.ui_ws_logos(ctx); }
+            View::WsMusic => { self.ui_ws_music(ctx); }
+            View::WsGames => { self.ui_ws_games(ctx); }
+            View::WsDiag => { self.ui_ws_diag(ctx); }
+            View::WsBackups => { self.ui_ws_backups(ctx); }
+            View::WsLogs => { self.ui_ws_logs(ctx); }
+            View::Tools => { self.ui_tools(ctx); }
+            View::SettingsHub => { self.ui_settings_hub(ctx); }
+            View::SettingsVisibility => { self.ui_set_visibility(ctx); }
+            View::SettingsPosition => { self.ui_set_position(ctx); }
+            View::Playlist => { self.ui_playlist(ctx); }
         }
 
         if self.show_exit {
             self.ui_exit(ctx);
+        }
+
+        if let Some((m, t0)) = &self.zoom_msg {
+            if t0.elapsed() < Duration::from_millis(1200) {
+                let rr = ctx.screen_rect();
+                ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("zoom_toast"))).text(
+                    egui::Pos2::new(rr.center().x, rr.bottom() - 30.0),
+                                                                                                                 egui::Align2::CENTER_CENTER,
+                                                                                                                 m,
+                                                                                                                 egui::FontId::proportional(22.0),
+                                                                                                                 egui::Color32::from_rgb(255, 220, 120),
+                );
+            }
         }
 
         ctx.request_repaint_after(Duration::from_millis(250));

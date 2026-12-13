@@ -1,9 +1,79 @@
 use eframe::egui;
-use egui::{Color32, Pos2, Rect, RichText, Vec2};
+use egui::{Align2, Color32, Pos2, Rect, RichText, Vec2};
 
 use crate::app::{LauncherApp, View};
+use crate::art::{frame_button, frame_panel, outlined_text};
 use crate::config::MONTHS;
 use crate::util::{display_name, format_t};
+
+fn pxw(ui: &egui::Ui, o: Pos2, k: f32, x: f32, y: f32, w: f32, h: f32, c: Color32) {
+    crate::art::px(ui, o, k, x, y, w, h, c);
+}
+
+fn draw_px_icon(ui: &egui::Ui, r: Rect, sil: &[(i32, i32, i32, i32, Color32)], detail: &[(i32, i32, i32, i32, Color32)]) {
+    let k = r.height() / 16.0;
+    let o = r.min;
+    let outline = Color32::from_rgb(16, 18, 30);
+    for (x, y, w, h, _c) in sil {
+        pxw(ui, o, k, (x - 1) as f32, (y - 1) as f32, (w + 2) as f32, (h + 2) as f32, outline);
+    }
+    for (x, y, w, h, c) in sil {
+        pxw(ui, o, k, *x as f32, *y as f32, *w as f32, *h as f32, *c);
+    }
+    for (x, y, w, h, c) in detail {
+        pxw(ui, o, k, *x as f32, *y as f32, *w as f32, *h as f32, *c);
+    }
+}
+
+fn draw_icon_sleep(ui: &egui::Ui, r: Rect) {
+    let moon = Color32::from_rgb(240, 230, 180);
+    let moon_d = Color32::from_rgb(200, 190, 140);
+    let z = Color32::from_rgb(180, 200, 235);
+    let star = Color32::from_rgb(235, 245, 255);
+    let sil: [(i32, i32, i32, i32, Color32); 16] = [
+        (6,2,3,1,moon),(4,3,3,1,moon),(3,4,2,1,moon),(2,6,2,2,moon),
+        (3,8,2,1,moon),(4,9,3,1,moon),(6,10,3,1,moon),(9,3,1,6,moon),
+        (11,8,4,1,z),(14,9,1,1,z),(13,10,1,1,z),(12,11,1,1,z),(11,12,4,1,z),
+        (12,3,3,1,z),(14,4,1,1,z),(12,6,3,1,z),
+    ];
+    let detail: [(i32, i32, i32, i32, Color32); 8] = [
+        (8,4,1,1,moon_d),(8,6,1,2,moon_d),(8,9,1,1,moon_d),(5,2,1,1,star),
+        (10,5,1,1,star),(15,7,1,1,star),(13,5,1,1,z),(6,3,1,1,star),
+    ];
+    draw_px_icon(ui, r, &sil, &detail);
+}
+
+fn draw_icon_reboot(ui: &egui::Ui, r: Rect) {
+    let c = Color32::from_rgb(140, 220, 140);
+    let sil: [(i32, i32, i32, i32, Color32); 11] = [
+        (6,2,4,1,c),(4,3,2,1,c),(10,3,2,1,c),(3,5,1,4,c),(12,5,1,4,c),
+        (4,9,2,1,c),(10,9,2,1,c),(6,10,4,1,c),
+        (12,1,2,1,c),(14,2,1,3,c),(11,3,1,1,c),
+    ];
+    let c_d = Color32::from_rgb(90, 170, 90);
+    let c_l = Color32::from_rgb(190, 250, 190);
+    let detail: [(i32, i32, i32, i32, Color32); 6] = [
+        (10,9,2,1,c_d),(6,10,4,1,c_d),(12,7,1,2,c_d),
+        (6,2,2,1,c_l),(4,3,1,1,c_l),(3,5,1,2,c_l),
+    ];
+    draw_px_icon(ui, r, &sil, &detail);
+}
+
+fn draw_icon_power(ui: &egui::Ui, r: Rect) {
+    let c = Color32::from_rgb(230, 90, 90);
+    let sil: [(i32, i32, i32, i32, Color32); 8] = [
+        (7,1,2,6,c),
+        (5,4,2,1,c),(9,4,2,1,c),(4,6,1,4,c),(11,6,1,4,c),
+        (5,10,2,1,c),(9,10,2,1,c),(6,11,4,1,c),
+    ];
+    let c_d = Color32::from_rgb(180, 60, 60);
+    let c_l = Color32::from_rgb(255, 140, 140);
+    let detail: [(i32, i32, i32, i32, Color32); 5] = [
+        (11,6,1,4,c_d),(9,10,2,1,c_d),(9,4,2,1,c_d),
+        (4,6,1,4,c_l),(7,1,1,6,c_l),
+    ];
+    draw_px_icon(ui, r, &sil, &detail);
+}
 
 impl LauncherApp {
     pub(crate) fn ui_edit_controls(&mut self, ctx: &egui::Context) {
@@ -135,12 +205,12 @@ impl LauncherApp {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     if self.cfg.b_gallery {
                         let g = self.icon(ui, "Gallery", 48.0);
-                        if g.clicked() && !edit { self.view = View::WallpaperGallery; }
+                        if g.clicked() && !edit { self.view = View::WsWallpapers; }
                         g.on_hover_ui(|ui| { ui.label(RichText::new("Галерея").strong()); ui.label("Просмотр обоев"); });
                     }
                     if self.cfg.b_logo {
                         let l = self.icon(ui, "ChangeLogo", 48.0);
-                        if l.clicked() && !edit { self.view = View::LogoGallery; }
+                        if l.clicked() && !edit { self.view = View::WsLogos; }
                         l.on_hover_ui(|ui| { ui.label(RichText::new("Логотип").strong()); ui.label("Выбрать лого"); });
                     }
                     if self.cfg.b_music {
@@ -180,28 +250,47 @@ impl LauncherApp {
 
     pub(crate) fn ui_exit(&mut self, ctx: &egui::Context) {
         let r = ctx.screen_rect();
-        egui::Area::new(egui::Id::new("exit_panel"))
-        .fixed_pos(Pos2::new(r.center().x - 230.0, r.center().y - 130.0))
-        .show(ctx, |ui| {
-            egui::Frame::default().fill(Color32::from_black_alpha(220)).rounding(12.0).show(ui, |ui| {
-                ui.vertical_centered(|ui| {
-                    ui.heading(RichText::new("Выход").size(40.0));
-                    ui.horizontal(|ui| {
-                        if ui.add_sized([140.0, 140.0], egui::Button::new(RichText::new("💤 Сон").size(24.0)).rounding(70.0)).clicked() {
-                            self.run_cmd("systemctl suspend");
-                        }
-                        if ui.add_sized([140.0, 140.0], egui::Button::new(RichText::new("🔄 Ребут").size(24.0)).rounding(70.0)).clicked() {
-                            self.run_cmd("systemctl reboot");
-                        }
-                        if ui.add_sized([140.0, 140.0], egui::Button::new(RichText::new("Выкл").size(24.0)).rounding(70.0)).clicked() {
-                            self.run_cmd("systemctl poweroff");
-                        }
-                    });
-                    if ui.button(RichText::new("Назад").size(20.0)).clicked() {
-                        self.show_exit = false;
-                    }
-                });
-            });
+        let s = (r.height() / 1440.0).clamp(0.6, 2.0) * self.cfg.zoom;
+        let panel_w = 820.0 * s;
+        let panel_h = 440.0 * s;
+        let pr = Rect::from_center_size(r.center(), Vec2::new(panel_w, panel_h));
+
+        egui::CentralPanel::default().frame(egui::Frame::default().fill(Color32::TRANSPARENT)).show(ctx, |ui| {
+            frame_panel(ui, pr, s, 800);
+            outlined_text(ui, Pos2::new(pr.center().x, pr.top() + 46.0 * s), Align2::CENTER_CENTER, "Выход", 40.0 * s, Color32::WHITE);
+
+            let bw = 220.0 * s;
+            let bh = 190.0 * s;
+            let gap = 26.0 * s;
+            let total = bw * 3.0 + gap * 2.0;
+            let y = pr.top() + 92.0 * s;
+            let actions: [(&str, u32, fn(&egui::Ui, Rect), &str); 3] = [
+                ("Сон", 801, draw_icon_sleep, "systemctl suspend"),
+                                                                                                    ("Ребут", 802, draw_icon_reboot, "systemctl reboot"),
+                                                                                                    ("Выкл", 803, draw_icon_power, "systemctl poweroff"),
+            ];
+            for (i, (label, seed, icon, cmd)) in actions.iter().enumerate() {
+                let br = Rect::from_min_size(
+                    Pos2::new(pr.center().x - total / 2.0 + i as f32 * (bw + gap), y),
+                                             Vec2::new(bw, bh),
+                );
+                let resp = ui.interact(br, egui::Id::new(("exit_act", *seed)), egui::Sense::click());
+                frame_button(ui, br, s, resp.hovered(), *seed, Color32::from_rgb(70, 82, 140));
+                let icon_r = Rect::from_min_size(Pos2::new(br.center().x - 44.0 * s, br.top() + 16.0 * s), Vec2::new(88.0 * s, 88.0 * s));
+                icon(ui, icon_r);
+                outlined_text(ui, Pos2::new(br.center().x, br.top() + 132.0 * s), Align2::CENTER_CENTER, label, 30.0 * s, Color32::WHITE);
+                if resp.clicked() {
+                    self.run_cmd(cmd);
+                }
+            }
+
+            let back_r = Rect::from_min_size(Pos2::new(pr.center().x - 170.0 * s, pr.bottom() - 86.0 * s), Vec2::new(340.0 * s, 60.0 * s));
+            let back_resp = ui.interact(back_r, egui::Id::new("exit_back"), egui::Sense::click());
+            frame_button(ui, back_r, s, back_resp.hovered(), 804, Color32::from_rgb(70, 82, 140));
+            outlined_text(ui, back_r.center(), Align2::CENTER_CENTER, "Назад", 30.0 * s, Color32::WHITE);
+            if back_resp.clicked() {
+                self.show_exit = false;
+            }
         });
     }
 }

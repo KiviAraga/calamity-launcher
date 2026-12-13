@@ -3,7 +3,7 @@ use egui::{Align2, Color32, FontId, Pos2, Rect, Vec2};
 use std::time::Duration;
 
 use crate::app::{LauncherApp, View};
-use crate::art::{draw_preview, draw_scroll, draw_sign, draw_sprout, draw_world, frame_button, frame_field, frame_panel, outlined_text, tex_rect};
+use crate::art::{draw_preview, draw_scroll, draw_sign, draw_sprout, draw_world, frame_button, frame_field, frame_panel, outlined_text};
 use crate::config::{DIFF_COLORS, DIFF_NAMES, SIZE_NAMES};
 use crate::desktop::read_desktop;
 use crate::util::{fmt_size, size_class};
@@ -40,12 +40,12 @@ impl LauncherApp {
 
     pub(crate) fn ui_game_create(&mut self, ctx: &egui::Context) {
         let r = ctx.screen_rect();
-        let s = (r.height() / 1440.0).clamp(0.6, 2.0);
+        let s = (r.height() / 1440.0).clamp(0.6, 2.0) * self.cfg.zoom;
         let gold = Color32::from_rgb(255, 210, 60);
 
         let panel_w = (1240.0 * s).min(r.width() * 0.94);
-        let panel_h = 470.0 * s;
-        let panel_top = r.height() * 0.20;
+        let panel_h = (470.0 * s).min(r.height() - 190.0 * s);
+        let panel_top = (r.center().y - panel_h / 2.0).max(20.0 * s);
         let pr = Rect::from_min_size(Pos2::new(r.center().x - panel_w / 2.0, panel_top), Vec2::new(panel_w, panel_h));
         let pad = 18.0 * s;
         let preview_sz = 116.0 * s;
@@ -70,7 +70,7 @@ impl LauncherApp {
             let font_mid = FontId::proportional(24.0 * s);
             let mut y = pr.top() + pad;
 
-            let icon_r = Rect::from_min_size(Pos2::new(lx, y + 8.0 * s), Vec2::new(36.0 * s, 36.0 * s));
+            let icon_r = Rect::from_min_size(Pos2::new(lx, y + 4.0 * s), Vec2::new(44.0 * s, 44.0 * s));
             draw_sign(ui, icon_r);
             let name_r = Rect::from_min_size(Pos2::new(lx + 48.0 * s, y), Vec2::new(left_w - 48.0 * s, 52.0 * s));
             frame_field(ui, name_r, s, 701, ui.rect_contains_pointer(name_r));
@@ -81,7 +81,7 @@ impl LauncherApp {
             ui.set_clip_rect(old_clip);
             y += 58.0 * s;
 
-            let icon_r2 = Rect::from_min_size(Pos2::new(lx, y + 8.0 * s), Vec2::new(36.0 * s, 36.0 * s));
+            let icon_r2 = Rect::from_min_size(Pos2::new(lx, y + 4.0 * s), Vec2::new(44.0 * s, 44.0 * s));
             draw_sprout(ui, icon_r2);
             let path_w = left_w - 48.0 * s - 120.0 * s;
             let path_r = Rect::from_min_size(Pos2::new(lx + 48.0 * s, y), Vec2::new(path_w, 52.0 * s));
@@ -112,7 +112,7 @@ impl LauncherApp {
                 let cr = Rect::from_min_size(Pos2::new(pr.left() + pad + i as f32 * (chip_w + 8.0 * s), y), Vec2::new(chip_w, 52.0 * s));
                 let is_auto = self.draft.size_known && i == auto_class;
                 frame_button(ui, cr, s, is_auto, 710 + i as u32, if is_auto { Color32::from_rgb(88, 100, 160) } else { Color32::from_rgb(52, 62, 110) });
-                let wr = Rect::from_min_size(cr.min + Vec2::new(10.0 * s, 8.0 * s), Vec2::new(36.0 * s, 36.0 * s));
+                let wr = Rect::from_min_size(cr.min + Vec2::new(6.0 * s, 4.0 * s), Vec2::new(44.0 * s, 44.0 * s));
                 draw_world(ui, wr, i);
                 let label = if is_auto { format!("{} · {}", SIZE_NAMES[i], fmt_size(self.draft.size_bytes)) } else { SIZE_NAMES[i].to_string() };
                 outlined_text(ui, Pos2::new(cr.center().x + 20.0 * s, cr.center().y), Align2::CENTER_CENTER, &label, 24.0 * s, if is_auto { Color32::from_rgb(140, 220, 140) } else { Color32::from_gray(200) });
@@ -133,7 +133,7 @@ impl LauncherApp {
             }
             y += 60.0 * s;
 
-            let icon_r3 = Rect::from_min_size(Pos2::new(lx, y + 8.0 * s), Vec2::new(36.0 * s, 36.0 * s));
+            let icon_r3 = Rect::from_min_size(Pos2::new(lx, y + 4.0 * s), Vec2::new(44.0 * s, 44.0 * s));
             draw_scroll(ui, icon_r3);
             let desc_r = Rect::from_min_size(Pos2::new(lx + 48.0 * s, y), Vec2::new(panel_w - pad * 2.0 - 48.0 * s, 126.0 * s));
             frame_field(ui, desc_r, s, 704, ui.rect_contains_pointer(desc_r) && !self.show_picker);
@@ -147,12 +147,12 @@ impl LauncherApp {
             y += 134.0 * s;
 
             let info_r = Rect::from_min_size(Pos2::new(pr.left() + pad, y), Vec2::new(panel_w - pad * 2.0, 56.0 * s));
-            tex_rect(ui, info_r, Color32::from_rgb(90, 100, 140), Color32::from_rgb(78, 88, 126), Color32::from_rgb(104, 114, 156), 705, 6.0 * s);
+            ui.painter().rect_filled(info_r, 4.0 * s, Color32::from_rgba_unmultiplied(90, 100, 140, 200));
             ui.painter().rect_stroke(info_r, 4.0 * s, egui::Stroke::new(2.0_f32 * s, Color32::from_rgb(16, 20, 40)));
             ui.painter().text(info_r.center(), Align2::CENTER_CENTER, "Укажи имя, ярлык и сложность. Вес игры определится сам по папке игры,\nа иконка возьмётся из ярлыка.", FontId::proportional(20.0 * s), Color32::from_gray(240));
 
             let btn_h = 78.0 * s;
-            let btn_top = pr.bottom() + 25.0 * s;
+            let btn_top = (pr.bottom() + 25.0 * s).min(r.height() - 100.0 * s);
             let btn_w = (panel_w - 40.0 * s) / 2.0;
             let back_rect = Rect::from_min_size(Pos2::new(pr.left(), btn_top), Vec2::new(btn_w, btn_h));
             let create_rect = Rect::from_min_size(Pos2::new(pr.left() + btn_w + 40.0 * s, btn_top), Vec2::new(btn_w, btn_h));
@@ -169,7 +169,7 @@ impl LauncherApp {
                 let pk_w = left_w;
                 let pk_h = 320.0 * s;
                 let pk_r = Rect::from_min_size(Pos2::new(lx + 48.0 * s, picker_top), Vec2::new(pk_w, pk_h));
-                tex_rect(ui, pk_r, Color32::from_rgb(30, 36, 70), Color32::from_rgb(24, 29, 58), Color32::from_rgb(38, 45, 84), 730, 6.0 * s);
+                ui.painter().rect_filled(pk_r, 4.0 * s, Color32::from_rgba_unmultiplied(30, 36, 70, 235));
                 ui.painter().rect_stroke(pk_r, 4.0 * s, egui::Stroke::new(2.5_f32 * s, gold));
                 let head_r = Rect::from_min_size(pk_r.min, Vec2::new(pk_w, 40.0 * s));
                 outlined_text(ui, Pos2::new(head_r.left() + 12.0 * s, head_r.center().y), Align2::LEFT_CENTER, "Выбор ярлыка", 22.0 * s, Color32::WHITE);

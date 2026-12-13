@@ -13,8 +13,21 @@ fn hsh(a: u32, b: u32) -> u32 {
     x ^ (x >> 16)
 }
 
-fn px(ui: &egui::Ui, o: Pos2, k: f32, x: f32, y: f32, w: f32, h: f32, c: Color32) {
-    ui.painter().rect_filled(Rect::from_min_size(o + Vec2::new(x * k, y * k), Vec2::new(w * k, h * k)), 0.0, c);
+pub(crate) fn px(ui: &egui::Ui, o: Pos2, k: f32, x: f32, y: f32, w: f32, h: f32, c: Color32) {
+    let sub = 4.0_f32;
+    let sk = k / sub;
+    let nw = (w * sub).round() as i32;
+    let nh = (h * sub).round() as i32;
+    for iy in 0..nh {
+        for ix in 0..nw {
+            let gx = x * sub + ix as f32;
+            let gy = y * sub + iy as f32;
+            let hh = hsh(gx as u32 + 11, gy as u32 + 7);
+            let f = if iy == 0 || ix == 0 { 1.12 } else if iy == nh - 1 || ix == nw - 1 { 0.86 } else if hh % 13 == 0 { 0.94 } else if hh % 17 == 0 { 1.06 } else { 1.0 };
+            let col = Color32::from_rgb((c.r() as f32 * f).min(255.0) as u8, (c.g() as f32 * f).min(255.0) as u8, (c.b() as f32 * f).min(255.0) as u8);
+            ui.painter().rect_filled(Rect::from_min_size(o + Vec2::new(gx * sk, gy * sk), Vec2::new(sk, sk)), 0.0, col);
+        }
+    }
 }
 
 fn tex_px(ui: &egui::Ui, o: Pos2, k: f32, x: f32, y: f32, w: f32, h: f32, base: Color32, dark: Color32, light: Color32, seed: u32) {
@@ -30,55 +43,26 @@ fn tex_px(ui: &egui::Ui, o: Pos2, k: f32, x: f32, y: f32, w: f32, h: f32, base: 
     }
 }
 
-pub(crate) fn tex_rect(ui: &egui::Ui, r: Rect, base: Color32, dark: Color32, light: Color32, seed: u32, step: f32) {
-    ui.painter().rect_filled(r, 0.0, base);
-    let step = step.max(2.0);
-    let mut i = 0u32;
-    let mut y = r.top();
-    while y < r.bottom() {
-        let mut x = r.left();
-        while x < r.right() {
-            let h = hsh(seed, i);
-            if h % 7 == 0 {
-                let c = if (h >> 4) & 1 == 0 { dark } else { light };
-                let w = step.min(r.right() - x);
-                let hh = step.min(r.bottom() - y);
-                ui.painter().rect_filled(Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, hh)), 0.0, c);
-            }
-            i += 1;
-            x += step;
-        }
-        y += step;
-    }
+pub(crate) fn frame_panel(ui: &egui::Ui, r: Rect, s: f32, _seed: u32) {
+    ui.painter().rect_filled(r, 6.0 * s, Color32::from_rgba_unmultiplied(46, 56, 102, 220));
+    ui.painter().rect_stroke(r, 6.0 * s, egui::Stroke::new(2.5_f32 * s, Color32::from_rgb(16, 20, 40)));
+    ui.painter().rect_stroke(r.shrink(3.0 * s), 4.0 * s, egui::Stroke::new(1.0_f32 * s, Color32::from_rgba_unmultiplied(150, 160, 210, 110)));
 }
 
-pub(crate) fn frame_panel(ui: &egui::Ui, r: Rect, s: f32, seed: u32) {
-    tex_rect(ui, r, Color32::from_rgb(46, 56, 102), Color32::from_rgb(38, 46, 86), Color32::from_rgb(56, 66, 120), seed, 8.0 * s);
-    ui.painter().rect_stroke(r, 6.0 * s, egui::Stroke::new(3.0_f32 * s, Color32::from_rgb(16, 20, 40)));
-    ui.painter().rect_stroke(r.shrink(3.0 * s), 4.0 * s, egui::Stroke::new(1.5_f32 * s, Color32::from_rgba_unmultiplied(150, 160, 210, 110)));
-    let c = Color32::from_rgb(150, 160, 210);
-    for (cx, cy) in [
-        (r.left() + 6.0 * s, r.top() + 6.0 * s),
-        (r.right() - 10.0 * s, r.top() + 6.0 * s),
-        (r.left() + 6.0 * s, r.bottom() - 10.0 * s),
-        (r.right() - 10.0 * s, r.bottom() - 10.0 * s),
-    ] {
-        ui.painter().rect_filled(Rect::from_min_size(Pos2::new(cx, cy), Vec2::new(4.0 * s, 4.0 * s)), 0.0, c);
-    }
-}
-
-pub(crate) fn frame_field(ui: &egui::Ui, r: Rect, s: f32, seed: u32, hot: bool) {
-    tex_rect(ui, r, Color32::from_rgb(36, 44, 84), Color32::from_rgb(30, 37, 70), Color32::from_rgb(44, 53, 98), seed, 6.0 * s);
+pub(crate) fn frame_field(ui: &egui::Ui, r: Rect, s: f32, _seed: u32, hot: bool) {
+    ui.painter().rect_filled(r, 3.0 * s, Color32::from_rgba_unmultiplied(36, 44, 84, 210));
     ui.painter().rect_stroke(r, 3.0 * s, egui::Stroke::new(2.0_f32 * s, if hot { Color32::from_rgb(255, 210, 60) } else { Color32::from_rgb(16, 20, 40) }));
     ui.painter().rect_stroke(r.shrink(2.0 * s), 2.0 * s, egui::Stroke::new(1.0_f32 * s, Color32::from_rgba_unmultiplied(150, 160, 210, 70)));
 }
 
-pub(crate) fn frame_button(ui: &egui::Ui, r: Rect, s: f32, hot: bool, seed: u32, base: Color32) {
-    let d = Color32::from_rgb((base.r() as f32 * 0.78) as u8, (base.g() as f32 * 0.78) as u8, (base.b() as f32 * 0.78) as u8);
-    let l = Color32::from_rgb((base.r() as f32 * 1.22).min(255.0) as u8, (base.g() as f32 * 1.22).min(255.0) as u8, (base.b() as f32 * 1.22).min(255.0) as u8);
-    tex_rect(ui, r, base, d, l, seed, 6.0 * s);
-    ui.painter().rect_stroke(r, 6.0 * s, egui::Stroke::new(if hot { 3.0_f32 * s } else { 2.0_f32 * s }, if hot { Color32::from_rgb(255, 210, 60) } else { Color32::from_rgb(150, 160, 210) }));
-    ui.painter().rect_filled(Rect::from_min_size(r.min + Vec2::new(4.0 * s, 3.0 * s), Vec2::new((r.width() - 8.0 * s).max(0.0), 2.0 * s)), 0.0, Color32::from_rgba_unmultiplied(255, 255, 255, 40));
+pub(crate) fn frame_button(ui: &egui::Ui, r: Rect, s: f32, hot: bool, _seed: u32, base: Color32) {
+    let fill = if hot {
+        Color32::from_rgb((base.r() as f32 * 1.25).min(255.0) as u8, (base.g() as f32 * 1.25).min(255.0) as u8, (base.b() as f32 * 1.25).min(255.0) as u8)
+    } else {
+        base
+    };
+    ui.painter().rect_filled(r, 8.0 * s, fill);
+    ui.painter().rect_stroke(r, 8.0 * s, egui::Stroke::new(if hot { 3.5_f32 * s } else { 2.0_f32 * s }, if hot { Color32::from_rgb(255, 210, 60) } else { Color32::from_rgb(150, 160, 210) }));
 }
 
 pub(crate) fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -101,29 +85,33 @@ pub(crate) fn outlined_text(ui: &egui::Ui, pos: Pos2, align: Align2, label: &str
 pub(crate) fn draw_sign(ui: &egui::Ui, r: Rect) {
     let k = r.height() / 16.0;
     let o = r.min;
+    let ol = Color32::from_rgb(20, 14, 8);
     let wood = Color32::from_rgb(150, 100, 50);
     let wood_d = Color32::from_rgb(104, 68, 32);
     let wood_l = Color32::from_rgb(190, 138, 80);
-    let dark = Color32::from_rgb(60, 40, 20);
     let metal = Color32::from_rgb(214, 200, 160);
-    tex_px(ui, o, k, 7.0, 7.0, 2.0, 8.0, wood_d, dark, wood, 11);
-    px(ui, o, k, 7.0, 7.0, 1.0, 8.0, wood);
-    px(ui, o, k, 5.0, 15.0, 6.0, 1.0, dark);
-    px(ui, o, k, 1.0, 1.0, 14.0, 7.0, dark);
-    tex_px(ui, o, k, 2.0, 2.0, 12.0, 5.0, wood, wood_d, wood_l, 22);
-    px(ui, o, k, 2.0, 2.0, 12.0, 1.0, wood_l);
-    px(ui, o, k, 3.0, 4.0, 10.0, 1.0, wood_d);
-    px(ui, o, k, 3.0, 6.0, 8.0, 1.0, wood_d);
-    px(ui, o, k, 10.0, 3.0, 1.0, 1.0, dark);
+    px(ui, o, k, 0.0, 0.0, 16.0, 9.0, ol);
+    px(ui, o, k, 6.0, 7.0, 4.0, 9.0, ol);
+    tex_px(ui, o, k, 1.0, 1.0, 14.0, 7.0, wood, wood_d, wood_l, 22);
+    px(ui, o, k, 1.0, 1.0, 14.0, 1.0, wood_l);
+    px(ui, o, k, 1.0, 7.0, 14.0, 1.0, wood_d);
+    px(ui, o, k, 3.0, 3.0, 10.0, 1.0, wood_d);
+    px(ui, o, k, 3.0, 5.0, 8.0, 1.0, wood_d);
+    px(ui, o, k, 10.0, 4.0, 1.0, 1.0, ol);
+    px(ui, o, k, 11.0, 5.0, 1.0, 1.0, wood_d);
     px(ui, o, k, 2.0, 2.0, 1.0, 1.0, metal);
     px(ui, o, k, 13.0, 2.0, 1.0, 1.0, metal);
     px(ui, o, k, 2.0, 6.0, 1.0, 1.0, metal);
     px(ui, o, k, 13.0, 6.0, 1.0, 1.0, metal);
+    tex_px(ui, o, k, 7.0, 8.0, 2.0, 7.0, wood_d, ol, wood, 11);
+    px(ui, o, k, 7.0, 8.0, 1.0, 7.0, wood);
+    px(ui, o, k, 4.0, 15.0, 8.0, 1.0, Color32::from_rgb(40, 28, 16));
 }
 
 pub(crate) fn draw_sprout(ui: &egui::Ui, r: Rect) {
     let k = r.height() / 16.0;
     let o = r.min;
+    let ol = Color32::from_rgb(18, 24, 14);
     let green = Color32::from_rgb(90, 180, 80);
     let green_d = Color32::from_rgb(52, 120, 46);
     let green_l = Color32::from_rgb(146, 226, 116);
@@ -131,33 +119,48 @@ pub(crate) fn draw_sprout(ui: &egui::Ui, r: Rect) {
     let seed_d = Color32::from_rgb(86, 56, 26);
     let seed_l = Color32::from_rgb(164, 116, 66);
     let dirt = Color32::from_rgb(110, 78, 48);
-    tex_px(ui, o, k, 4.0, 13.0, 8.0, 2.0, dirt, seed_d, seed_l, 61);
+    px(ui, o, k, 2.0, 12.0, 12.0, 4.0, ol);
+    px(ui, o, k, 5.0, 9.0, 6.0, 4.0, ol);
+    px(ui, o, k, 6.0, 5.0, 4.0, 5.0, ol);
+    px(ui, o, k, 2.0, 3.0, 6.0, 5.0, ol);
+    px(ui, o, k, 8.0, 2.0, 6.0, 5.0, ol);
+    tex_px(ui, o, k, 3.0, 13.0, 10.0, 2.0, dirt, seed_d, seed_l, 61);
     tex_px(ui, o, k, 6.0, 10.0, 4.0, 3.0, seed, seed_d, seed_l, 33);
     px(ui, o, k, 6.0, 10.0, 1.0, 1.0, seed_l);
-    px(ui, o, k, 7.0, 7.0, 1.0, 3.0, green);
-    px(ui, o, k, 8.0, 6.0, 1.0, 1.0, green);
-    px(ui, o, k, 7.0, 7.0, 1.0, 3.0, green_l);
+    px(ui, o, k, 8.0, 12.0, 1.0, 1.0, seed_d);
+    px(ui, o, k, 7.0, 6.0, 2.0, 4.0, green);
+    px(ui, o, k, 7.0, 6.0, 1.0, 4.0, green_l);
     tex_px(ui, o, k, 3.0, 4.0, 4.0, 3.0, green, green_d, green_l, 44);
     px(ui, o, k, 4.0, 5.0, 2.0, 1.0, green_d);
     px(ui, o, k, 3.0, 4.0, 1.0, 1.0, green_l);
     tex_px(ui, o, k, 9.0, 3.0, 4.0, 3.0, green, green_d, green_l, 55);
     px(ui, o, k, 10.0, 4.0, 2.0, 1.0, green_d);
     px(ui, o, k, 12.0, 3.0, 1.0, 1.0, green_l);
+    px(ui, o, k, 7.0, 4.0, 2.0, 2.0, green_l);
 }
 
 pub(crate) fn draw_scroll(ui: &egui::Ui, r: Rect) {
     let k = r.height() / 16.0;
     let o = r.min;
+    let ol = Color32::from_rgb(30, 24, 16);
     let paper = Color32::from_rgb(220, 205, 170);
     let paper_d = Color32::from_rgb(186, 168, 130);
     let paper_l = Color32::from_rgb(242, 230, 200);
     let roll = Color32::from_rgb(160, 140, 100);
-    tex_px(ui, o, k, 3.0, 2.0, 10.0, 12.0, paper, paper_d, paper_l, 66);
-    tex_px(ui, o, k, 2.0, 1.0, 12.0, 2.0, roll, paper_d, paper_l, 77);
-    tex_px(ui, o, k, 2.0, 13.0, 12.0, 2.0, roll, paper_d, paper_l, 88);
+    let roll_d = Color32::from_rgb(120, 102, 70);
+    px(ui, o, k, 1.0, 0.0, 14.0, 16.0, ol);
+    tex_px(ui, o, k, 2.0, 1.0, 12.0, 2.0, roll, roll_d, paper_l, 77);
+    px(ui, o, k, 2.0, 2.0, 12.0, 1.0, roll_d);
+    tex_px(ui, o, k, 2.0, 13.0, 12.0, 2.0, roll, roll_d, paper_l, 88);
+    px(ui, o, k, 2.0, 14.0, 12.0, 1.0, roll_d);
+    tex_px(ui, o, k, 3.0, 3.0, 10.0, 10.0, paper, paper_d, paper_l, 66);
+    px(ui, o, k, 3.0, 3.0, 1.0, 10.0, paper_d);
+    px(ui, o, k, 12.0, 3.0, 1.0, 10.0, paper_l);
     px(ui, o, k, 5.0, 5.0, 6.0, 1.0, Color32::from_rgb(90, 74, 50));
-    px(ui, o, k, 5.0, 8.0, 6.0, 1.0, Color32::from_rgb(90, 74, 50));
-    px(ui, o, k, 5.0, 11.0, 4.0, 1.0, Color32::from_rgb(90, 74, 50));
+    px(ui, o, k, 5.0, 7.0, 6.0, 1.0, Color32::from_rgb(90, 74, 50));
+    px(ui, o, k, 5.0, 9.0, 4.0, 1.0, Color32::from_rgb(90, 74, 50));
+    px(ui, o, k, 10.0, 10.0, 2.0, 2.0, Color32::from_rgb(180, 60, 60));
+    px(ui, o, k, 10.0, 10.0, 1.0, 1.0, Color32::from_rgb(230, 110, 110));
 }
 
 pub(crate) fn draw_trash(ui: &egui::Ui, r: Rect, hot: bool) {
@@ -199,6 +202,7 @@ pub(crate) fn draw_world(ui: &egui::Ui, r: Rect, level: usize) {
     let land = Color32::from_rgb(90, 180, 80);
     let land_d = Color32::from_rgb(56, 128, 50);
     let land_l = Color32::from_rgb(140, 220, 110);
+    let sand = Color32::from_rgb(220, 200, 140);
     for (y, x0, x1) in SPHERE { px(ui, o, k, x0 - 1.0, y, (x1 - x0) + 2.0, 1.0, outline); }
     for (y, x0, x1) in SPHERE { px(ui, o, k, x0, y, x1 - x0, 1.0, ocean); }
     let mut patches: Vec<(f32, f32, f32, f32)> = vec![(5.0,4.0,3.0,2.0),(9.0,8.0,3.0,2.0)];
@@ -207,14 +211,18 @@ pub(crate) fn draw_world(ui: &egui::Ui, r: Rect, level: usize) {
     for (i, (x, y, w, h)) in patches.iter().enumerate() {
         tex_px(ui, o, k, *x, *y, *w, *h, land, land_d, land_l, 200 + i as u32);
     }
+    px(ui, o, k, 5.0, 6.0, 3.0, 1.0, sand);
+    px(ui, o, k, 9.0, 10.0, 3.0, 1.0, sand);
     if level >= 2 {
         px(ui, o, k, 6.0, 0.0, 4.0, 1.0, Color32::from_rgb(235, 245, 250));
         px(ui, o, k, 6.0, 14.0, 4.0, 1.0, Color32::from_rgb(235, 245, 250));
     }
     px(ui, o, k, 4.0, 3.0, 1.0, 1.0, ocean_l);
     px(ui, o, k, 5.0, 2.0, 1.0, 1.0, ocean_l);
+    px(ui, o, k, 3.0, 5.0, 1.0, 1.0, ocean_l);
     px(ui, o, k, 10.0, 11.0, 1.0, 1.0, ocean_d);
     px(ui, o, k, 11.0, 10.0, 1.0, 1.0, ocean_d);
+    px(ui, o, k, 12.0, 12.0, 1.0, 1.0, ocean_d);
 }
 
 pub(crate) fn draw_preview(ui: &egui::Ui, r: Rect) {

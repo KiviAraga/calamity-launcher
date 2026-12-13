@@ -11,14 +11,14 @@ impl LauncherApp {
     pub(crate) fn ui_library(&mut self, ctx: &egui::Context) {
         let now = now_secs();
         let r = ctx.screen_rect();
-        let s = (r.height() / 1440.0).clamp(0.6, 2.0);
+        let s = (r.height() / 1440.0).clamp(0.6, 2.0) * self.cfg.zoom;
         let gold = Color32::from_rgb(255, 210, 60);
         let panel_border = Color32::from_rgb(18, 22, 44);
         let light_border = Color32::from_rgb(150, 160, 210);
 
         let panel_w = (1040.0 * s).min(r.width() * 0.92);
-        let panel_h = r.height() * 0.632;
-        let panel_top = r.height() * 0.2465;
+        let panel_h = (910.0 * s).min(r.height() - 190.0 * s);
+        let panel_top = (r.center().y - panel_h / 2.0).max(20.0 * s);
         let pr = Rect::from_min_size(Pos2::new(r.center().x - panel_w / 2.0, panel_top), Vec2::new(panel_w, panel_h));
 
         egui::CentralPanel::default().frame(egui::Frame::default().fill(Color32::TRANSPARENT)).show(ctx, |ui| {
@@ -87,7 +87,7 @@ impl LauncherApp {
             );
 
             let btn_h = 70.0 * s;
-            let btn_top = pr.bottom() + 25.0 * s;
+            let btn_top = (pr.bottom() + 25.0 * s).min(r.height() - 100.0 * s);
             let btn_w = (panel_w - 40.0 * s) / 2.0;
             let back_rect = Rect::from_min_size(Pos2::new(pr.left(), btn_top), Vec2::new(btn_w, btn_h));
             let reset_rect = Rect::from_min_size(Pos2::new(pr.left() + btn_w + 40.0 * s, btn_top), Vec2::new(btn_w, btn_h));

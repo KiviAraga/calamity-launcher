@@ -13,6 +13,7 @@ pub(crate) const SIZE_NAMES: [&str; 3] = ["Маленький", "Средний"
 pub(crate) const MONTHS: [&str; 12] = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 
 fn d_true() -> bool { true }
+fn d_zoom() -> f32 { 1.0 }
 fn d_logo_pos() -> [f32; 2] { [0.05, 0.15] }
 fn d_clock_pos() -> [f32; 2] { [0.5, 0.1] }
 fn d_menu_pos() -> [f32; 2] { [0.07, 0.25] }
@@ -71,7 +72,11 @@ pub(crate) struct Config {
     #[serde(default)] pub(crate) playtime_multi: f64,
     #[serde(default)] pub(crate) active_profile: Option<usize>,
     #[serde(default)] pub(crate) session_start: f64,
+    #[serde(default = "d_zoom")] pub(crate) zoom: f32,
     #[serde(default)] pub(crate) games: Vec<GameEntry>,
+    #[serde(default)] pub(crate) ides: Vec<IdeEntry>,
+    #[serde(default)] pub(crate) ide_choice: Option<usize>,
+    #[serde(default)] pub(crate) tools: Vec<IdeEntry>,
 }
 
 impl Default for Config {
@@ -82,8 +87,16 @@ impl Default for Config {
             b_gallery: true, b_logo: true, b_music: true, b_playlist: true, b_hide: true,
             edit_mode: false,
             logo_pos: d_logo_pos(), clock_pos: d_clock_pos(), menu_pos: d_menu_pos(), bar_pos: d_bar_pos(),
-            playtime_single: 0.0, playtime_multi: 0.0, active_profile: None, session_start: 0.0,
+            playtime_single: 0.0, playtime_multi: 0.0, active_profile: None, session_start: 0.0, zoom: 1.0,
             games: Vec::new(),
+            ides: Vec::new(),
+            ide_choice: None,
+            tools: Vec::new(),
         }
     }
+}
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct IdeEntry {
+    pub(crate) name: String,
+    pub(crate) exec: String,
 }

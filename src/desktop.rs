@@ -18,29 +18,100 @@ pub(crate) fn read_desktop(path: &str) -> Option<(String, String, String)> {
     Some((name, clean, icon))
 }
 
-pub(crate) fn resolve_icon(icon: &str) -> Option<PathBuf> {
-    if icon.is_empty() { return None; }
-    let p = Path::new(icon);
-    if p.is_file() { return Some(p.to_path_buf()); }
-    let home = std::env::var("HOME").unwrap_or_default();
-    let stem = icon.trim_end_matches(".png");
-    let bases = [
-        "/usr/share/pixmaps".to_string(),
-        "/usr/share/icons/hicolor/48x48/apps".to_string(),
-        "/usr/share/icons/hicolor/64x64/apps".to_string(),
-        "/usr/share/icons/hicolor/128x128/apps".to_string(),
-        "/usr/share/icons/hicolor/256x256/apps".to_string(),
-        "/usr/share/icons/breeze/apps/48".to_string(),
-        "/usr/share/icons/breeze-dark/apps/48".to_string(),
-        format!("{}/.local/share/icons/hicolor/48x48/apps", home),
-            format!("{}/.local/share/icons/hicolor/128x128/apps", home),
+fn fnv(s: &str) -> u64 {
+    let mut h: u64 = 1469598103934665603;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(1099511628211);
+    }
+    h
+}
+
+pub(crate) fn raster_svg(svg: &Path) -> Option<PathBuf> {
+    let out = std::env::temp_dir().join(format!("calamity_icon_{}.png", fnv(&svg.to_string_lossy())));
+    if out.is_file() { return Some(out); }
+    let o = out.to_string_lossy().to_string();
+    let s = svg.to_string_lossy().to_string();
+    let attempts: [(&str, Vec<String>); 4] = [
+        ("rsvg-convert", vec!["-w".into(), "128".into(), "-h".into(), "128".into(), "-o".into(), o.clone(), s.clone()]),
+        ("magick", vec![s.clone(), "-resize".into(), "128x128".into(), o.clone()]),
+        ("convert", vec!["-background".into(), "none".into(), "-resize".into(), "128x128".into(), s.clone(), o.clone()]),
+        ("inkscape", vec!["-w".into(), "128".into(), "-h".into(), "-o".into(), o.clone(), s.clone()]),
     ];
-    for base in bases {
-        for ext in ["png", "xpm"] {
-            let c = Path::new(&base).join(format!("{}.{}", stem, ext));
-            if c.is_file() { return Some(c); }
+    for (bin, args) in attempts {
+        if Command::new(bin).args(&args).output().map(|o| o.status.success()).unwrap_or(false) && out.is_file() {
+            return Some(out);
         }
     }
+    None
+}
+
+fn loadable(p: &Path) -> Option<PathBuf> {
+    if p.extension().map(|e| e == "svg").unwrap_or(false) {
+        raster_svg(p)
+    } else {
+        Some(p.to_path_buf())
+    }
+}
+
+pub(crate) fn resolve_icon_full(icon: &str, desktop: &str) -> Option<PathBuf> {
+    let icon = icon.trim();
+    if icon.is_empty() { return None; }
+    let p = Path::new(icon);
+    if p.is_file() { return loadable(p); }
+    let dpar = Path::new(desktop).parent().map(|x| x.to_path_buf()).unwrap_or_default();
+    let rel = dpar.join(icon);
+    if rel.is_file() { return loadable(&rel); }
+    let stem = icon.trim_end_matches(".png").trim_end_matches(".svg").trim_end_matches(".xpm");
+    let home = std::env::var("HOME").unwrap_or_default();
+    let mut svg_found: Option<PathBuf> = None;
+
+    let direct = [
+        "/usr/share/pixmaps".to_string(),
+        format!("{}/.local/share/pixmaps", home),
+            "/var/lib/flatpak/exports/share/pixmaps".to_string(),
+    ];
+    for d in direct {
+        for ext in ["png", "xpm"] {
+            let c = Path::new(&d).join(format!("{}.{}", stem, ext));
+            if c.is_file() { return Some(c); }
+        }
+        let c = Path::new(&d).join(format!("{}.svg", stem));
+        if c.is_file() && svg_found.is_none() { svg_found = Some(c); }
+    }
+    for ext in ["png", "xpm"] {
+        let c = dpar.join(format!("{}.{}", stem, ext));
+        if c.is_file() { return Some(c); }
+    }
+
+    let bases = [
+        "/usr/share/icons".to_string(),
+        format!("{}/.local/share/icons", home),
+            format!("{}/.icons", home),
+                "/var/lib/flatpak/exports/share/icons".to_string(),
+                format!("{}/.local/share/flatpak/exports/share/icons", home),
+    ];
+    let sizes = ["scalable", "512x512", "256x256", "128x128", "96x96", "64x64", "48x48", "32x32", "24x24", "16x16"];
+    for base in bases {
+        let themes: Vec<PathBuf> = fs::read_dir(&base)
+        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
+        .unwrap_or_default();
+        for theme in themes {
+            for size in sizes {
+                for ext in ["png", "xpm"] {
+                    let c = theme.join(size).join("apps").join(format!("{}.{}", stem, ext));
+                    if c.is_file() { return Some(c); }
+                }
+                let c = theme.join(size).join("apps").join(format!("{}.svg", stem));
+                if c.is_file() && svg_found.is_none() { svg_found = Some(c); }
+            }
+            for ext in ["png", "xpm"] {
+                let c = theme.join(format!("{}.{}", stem, ext));
+                if c.is_file() { return Some(c); }
+            }
+        }
+    }
+    if let Some(svg) = svg_found { return raster_svg(&svg); }
     None
 }
 

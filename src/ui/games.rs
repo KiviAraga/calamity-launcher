@@ -3,29 +3,29 @@ use egui::{Align2, Color32, FontId, Pos2, Rect, Vec2};
 use std::time::{Duration, Instant};
 
 use crate::app::{LauncherApp, View};
-use crate::art::{draw_gamepad, draw_trash, draw_world, outlined_text};
+use crate::art::{draw_trash, draw_world, outlined_text};
 use crate::config::{DIFF_COLORS, DIFF_NAMES, PROFILE_NAMES, SIZE_NAMES};
 use crate::util::{fmt_date, fmt_size, size_class};
 
 impl LauncherApp {
     pub(crate) fn ui_games(&mut self, ctx: &egui::Context) {
         let r = ctx.screen_rect();
-        let s = (r.height() / 1440.0).clamp(0.6, 2.0);
+        let s = (r.height() / 1440.0).clamp(0.6, 2.0) * self.cfg.zoom;
         let gold = Color32::from_rgb(255, 210, 60);
         let panel_border = Color32::from_rgb(18, 22, 44);
         let light_border = Color32::from_rgb(150, 160, 210);
         let profile = self.games_profile;
 
         let panel_w = (1040.0 * s).min(r.width() * 0.92);
-        let panel_h = r.height() * 0.632;
-        let panel_top = r.height() * 0.2465;
+        let panel_h = (910.0 * s).min(r.height() - 190.0 * s);
+        let panel_top = (r.center().y - panel_h / 2.0).max(20.0 * s);
         let pr = Rect::from_min_size(Pos2::new(r.center().x - panel_w / 2.0, panel_top), Vec2::new(panel_w, panel_h));
 
         let indices: Vec<usize> = self.cfg.games.iter().enumerate()
         .filter(|(_, g)| g.profile == profile).map(|(i, _)| i).collect();
         let games: Vec<crate::config::GameEntry> = indices.iter().map(|i| self.cfg.games[*i].clone()).collect();
         let icons: Vec<Option<egui::TextureHandle>> = games.iter()
-        .map(|g| self.game_icon_tex(ctx, &g.icon)).collect();
+        .map(|g| self.game_icon_tex(ctx, &g.icon, &g.desktop)).collect();
 
         egui::CentralPanel::default().frame(egui::Frame::default().fill(Color32::TRANSPARENT)).show(ctx, |ui| {
             ui.painter().rect_filled(pr, 10.0 * s, Color32::from_rgba_unmultiplied(46, 56, 102, 235));
@@ -68,7 +68,8 @@ impl LauncherApp {
                     let t = t.clone();
                     ui.painter().image(t.id(), slot, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
                 } else {
-                    draw_gamepad(ui, slot);
+                    let letter = g.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".to_string());
+                    outlined_text(ui, slot.center(), Align2::CENTER_CENTER, &letter, 48.0 * s, Color32::from_rgb(150, 160, 210));
                 }
 
                 outlined_text(ui, Pos2::new(cr.left() + 120.0 * s, cr.top() + 28.0 * s), Align2::LEFT_CENTER, &g.name, 26.0 * s, Color32::WHITE);
@@ -123,7 +124,7 @@ impl LauncherApp {
             );
 
             let btn_h = 70.0 * s;
-            let btn_top = pr.bottom() + 25.0 * s;
+            let btn_top = (pr.bottom() + 25.0 * s).min(r.height() - 100.0 * s);
             let btn_w = (panel_w - 80.0 * s) / 3.0;
             let back_rect = Rect::from_min_size(Pos2::new(pr.left(), btn_top), Vec2::new(btn_w, btn_h));
             let timer_rect = Rect::from_min_size(Pos2::new(pr.left() + btn_w + 40.0 * s, btn_top), Vec2::new(btn_w, btn_h));

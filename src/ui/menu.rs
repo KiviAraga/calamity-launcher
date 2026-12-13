@@ -65,12 +65,7 @@ impl LauncherApp {
                     if resp.clicked() && !edit {
                         match i {
                             0 => { self.view = View::Library; }
-                            1 => {
-                                self.switch_activity(&self.uuid_multiplayer);
-                                self.run_cmd("steam &");
-                                self.kill_child();
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                            }
+                            1 => { self.view = View::Tools; }
                             2 => {
                                 self.switch_activity(&self.uuid_multitasking);
                                 self.run_cmd("firefox &");
@@ -78,12 +73,8 @@ impl LauncherApp {
                                 self.kill_child();
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                             }
-                            3 => {
-                                self.switch_activity(&self.uuid_workshop);
-                                self.run_cmd("kate &");
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                            }
-                            4 => { self.view = View::SettingsVisibility; }
+                            3 => { self.view = View::Workshop; }
+                            4 => { self.view = View::SettingsHub; }
                             5 => { self.show_exit = true; }
                             _ => {}
                         }
